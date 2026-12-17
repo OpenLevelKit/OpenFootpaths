@@ -24,3 +24,5 @@ __pycache__/
 .venv/
 /build/
 /out/
+# TrailLab uses raw keys. The editor writes its own local axis defaults.
+/Config/DefaultInput.ini
