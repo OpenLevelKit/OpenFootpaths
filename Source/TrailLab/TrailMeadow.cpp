@@ -15,17 +15,43 @@
 void ATrailLabMode::BuildMeadow()
 {
     UWorld* World = GetWorld();
+    // The mobile Landscape permutations can display the base layer while ignoring
+    // live material overrides. Crossing is flat, so draw the same graph on two
+    // triangles there. The desktop editor still exercises an actual Landscape.
+#if defined(PLATFORM_WASM) && PLATFORM_WASM
+    const bool bMesh = true;
+#else
+    const bool bMesh = World->GetFeatureLevel() == ERHIFeatureLevel::ES3_1;
+#endif
     for (TActorIterator<ALandscapeProxy> It(World); It; ++It)
-        if (Field->BindLandscape(*It))
+    {
+        if (bMesh) It->SetActorHiddenInGame(true);
+        else if (Field->BindLandscape(*It))
             UE_LOG(LogTemp, Display, TEXT("TrailLab bound Landscape"));
+    }
+    if (bMesh)
+    {
+        auto* Ground = NewObject<UProceduralMeshComponent>(Field);
+        Ground->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Ground->SetCastShadow(false);
+        const TArray<FVector> Corners{{-5000,-5000,0},{5000,-5000,0},{5000,5000,0},{-5000,5000,0}};
+        TArray<FVector> Up;
+        Up.Init(FVector::UpVector, Corners.Num());
+        Ground->CreateMeshSection(0, Corners, {0,2,1, 0,3,2}, Up, {}, {}, {}, false);
+        auto* Meadow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/TrailLab/M_Meadow.M_Meadow"));
+        if (!Meadow || !Field->BindMaterial(Ground->CreateDynamicMaterialInstance(0, Meadow)))
+            UE_LOG(LogTemp, Fatal, TEXT("TrailLab could not bind the meadow"));
+        Ground->RegisterComponent();
+        UE_LOG(LogTemp, Display, TEXT("TrailLab bound ground mesh"));
+    }
 
     for (int32 I = 0; I < 2; ++I)
     {
         auto* Light = CastChecked<UDirectionalLightComponent>(World->SpawnActor<ADirectionalLight>()->GetLightComponent());
         Light->SetMobility(EComponentMobility::Movable);
-        Light->SetWorldRotation(I ? FRotator(-65, -110, 0) : FRotator(-35, 52, 0));
+        Light->SetWorldRotation(I ? FRotator(-65, -110, 0) : FRotator(bMesh ? -54 : -35, 52, 0));
         Light->SetLightColor(I ? FLinearColor(0.68f, 0.82f, 1) : FLinearColor(1, 0.88f, 0.71f));
-        Light->SetIntensity(I ? 1.15f : 4.5f);
+        Light->SetIntensity(I ? 1.15f : (bMesh ? 3.45f : 4.5f));
         Light->SetCastShadows(I == 0);
         Light->SetLightSourceAngle(3.f);
     }

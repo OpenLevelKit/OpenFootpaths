@@ -1,4 +1,4 @@
-"""Check actual Landscape wear, grass response and restoration from a fixed camera."""
+"""Check Landscape and mesh wear, grass response and restoration from a fixed camera."""
 
 from pathlib import Path
 import re
@@ -24,7 +24,8 @@ def change(a, b, rect):
 
 root = Path(sys.argv[1])
 trace = (root / "game.log").read_text(errors="replace")
-require("TrailLab bound Landscape" in trace, "No live Landscape binding")
+surface = "ground mesh" if sys.argv[2:] == ["Portable"] else "Landscape"
+require("TrailLab bound " + surface in trace, "No live " + surface + " binding")
 require(not re.search(r"Log\w+: (Error|Fatal):|Failed to compile Material|Ensure condition failed", trace),
         "Check the private engine log")
 fork, north, south, clear, restored = map(frame, ("Fork", "North", "South", "Regrown", "Restored"))
@@ -37,4 +38,4 @@ require(change(north, fork, upper) > .7, "Missing route preview")
 require(change(south, clear, lower) > 4, "Missing lower trail")
 require(change(fork, restored, screen) < 2, "Restore did not reproduce the original fork")
 require(change(fork, frame("Controls"), (0, 990, 1920, 1080)) > 10, "Missing controls")
-print("Verified six Landscape frames with wear, route selection, regrowth and restore.")
+print(f"Verified six {surface} frames with wear, route selection, regrowth and restore.")
