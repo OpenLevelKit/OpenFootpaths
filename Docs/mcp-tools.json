@@ -1,0 +1,66 @@
+{
+  "toolset_name": "OpenFootpathsEditor.OpenFootpathsToolset",
+  "discovery": "Inspect live schemas in Unreal MCP before calling a tool.",
+  "tools": [
+    {
+      "name": "ListFootpaths",
+      "access": "Read",
+      "description": "List fields and suggested world endpoints in the current Play or editor world."
+    },
+    {
+      "name": "CreateFootpathField",
+      "access": "Write",
+      "description": "Create an undoable field in a visible, unlocked editor level. Stop Play first."
+    },
+    {
+      "name": "SampleFootpath",
+      "access": "Read",
+      "description": "Read trips, wear, exclusion and recorded ground height at a world position."
+    },
+    {
+      "name": "ReplayFootpath",
+      "access": "Write",
+      "description": "Apply 2 to 256 connected ground points to session wear. A point outside the field rejects the whole batch."
+    },
+    {
+      "name": "ExcludeFootpathDisk",
+      "access": "Write",
+      "description": "Block or release a disk. Blocking erases the covered cells."
+    },
+    {
+      "name": "RegrowFootpaths",
+      "access": "Write",
+      "description": "Advance recovery by a nonnegative number of seconds."
+    },
+    {
+      "name": "PreviewFootpath",
+      "access": "Read",
+      "description": "Return linear knots for the live route between two worn endpoints."
+    },
+    {
+      "name": "CaptureFootpath",
+      "access": "Write",
+      "description": "Retain one aggregate field and its chosen route through Stop. A successful capture replaces the previous review."
+    },
+    {
+      "name": "GetFootpathCapture",
+      "access": "Read",
+      "description": "Inspect the captured route and its ID in the original level."
+    },
+    {
+      "name": "RefineFootpath",
+      "access": "Write",
+      "description": "Recalculate on the captured field with new endpoints or a different threshold. Review the new ID."
+    },
+    {
+      "name": "KeepFootpath",
+      "access": "Write",
+      "description": "After approval, consume a capture and add one editable spline to the original editor level. Undo removes it."
+    },
+    {
+      "name": "DiscardFootpath",
+      "access": "Write",
+      "description": "Drop the current capture without writing a spline."
+    }
+  ]
+}
