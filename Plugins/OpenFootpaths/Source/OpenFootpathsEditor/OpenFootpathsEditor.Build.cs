@@ -6,7 +6,8 @@ public class OpenFootpathsEditor : ModuleRules
     {
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "UnrealEd", "EditorSubsystem",
-            "ToolsetCore", "ToolsetRegistry", "ToolsetRegistryEditor", "OpenFootpaths"
+            "ToolsetCore", "ToolsetRegistry", "ToolsetRegistryEditor", "OpenFootpaths",
+            "Slate", "SlateCore", "ToolMenus"
         });
     }
 }

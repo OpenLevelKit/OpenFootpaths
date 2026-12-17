@@ -57,32 +57,44 @@ bool AOpenFootpathField::Configure(const FFootpathSettings& Settings)
     return true;
 }
 
-Footpaths::Point AOpenFootpathField::Local(FVector Position) const
+Footpaths::Point FFootpathSettings::ToCell(FVector Center, FVector Position) const
 {
-    const FVector P = (Position - Center) / ActiveSettings.CellSizeCm;
-    return {P.X + Grid->Width() * 0.5, P.Y + Grid->Height() * 0.5, P.Z};
+    const FVector P = (Position - Center) / CellSizeCm;
+    return {P.X + Resolution.X * 0.5, P.Y + Resolution.Y * 0.5, P.Z};
 }
 
-FVector AOpenFootpathField::WorldPoint(Footpaths::Point P) const
+FVector FFootpathSettings::ToWorld(FVector Center, Footpaths::Point P) const
 {
-    return Center + FVector(P.X - Grid->Width() * 0.5, P.Y - Grid->Height() * 0.5, P.Z) * ActiveSettings.CellSizeCm;
+    return Center + FVector(P.X - Resolution.X * 0.5, P.Y - Resolution.Y * 0.5, P.Z) * CellSizeCm;
 }
 
 bool AOpenFootpathField::ContainsGroundPoint(FVector Position) const
 {
-    return Grid && Grid->Contains(Local(Position));
+    return Grid && Grid->Contains(ActiveSettings.ToCell(Center, Position));
 }
 
 bool AOpenFootpathField::RecordSegment(FVector From, FVector To, float RadiusCm, float Passes)
 {
-    if (!Grid || !Grid->Add(Local(From), Local(To), RadiusCm / ActiveSettings.CellSizeCm, Passes)) return false;
+    if (!Grid || !Grid->Add(ActiveSettings.ToCell(Center, From), ActiveSettings.ToCell(Center, To),
+        RadiusCm / ActiveSettings.CellSizeCm, Passes)) return false;
     ScheduleUpload();
+    return true;
+}
+
+bool AOpenFootpathField::RecordWalk(const TArray<FVector>& GroundPoints, float RadiusCm, float Passes)
+{
+    if (!Grid || GroundPoints.Num() < 2 || GroundPoints.Num() > 256) return false;
+    for (const FVector& Point : GroundPoints)
+        if (!ContainsGroundPoint(Point)) return false;
+    for (int32 I = 1; I < GroundPoints.Num(); ++I)
+        if (!RecordSegment(GroundPoints[I - 1], GroundPoints[I], RadiusCm, Passes)) return false;
     return true;
 }
 
 bool AOpenFootpathField::ExcludeDisk(FVector Position, float RadiusCm, bool bExclude)
 {
-    if (!Grid || !Grid->BlockDisk(Local(Position), RadiusCm / ActiveSettings.CellSizeCm, bExclude)) return false;
+    if (!Grid || !Grid->BlockDisk(ActiveSettings.ToCell(Center, Position),
+        RadiusCm / ActiveSettings.CellSizeCm, bExclude)) return false;
     ScheduleUpload();
     return true;
 }
@@ -98,7 +110,7 @@ bool AOpenFootpathField::SampleGround(FVector Position, FFootpathSample& Sample)
 {
     Sample = {};
     if (!ContainsGroundPoint(Position)) return false;
-    const Footpaths::Point P = Local(Position);
+    const Footpaths::Point P = ActiveSettings.ToCell(Center, Position);
     const Footpaths::Cell C = Grid->At(int(P.X), int(P.Y));
     Sample.Trips = FMath::Max(0.f, C.Trips);
     Sample.Wear = FMath::Min(1.f, Sample.Trips / ActiveSettings.FullWearTrips);
@@ -107,16 +119,28 @@ bool AOpenFootpathField::SampleGround(FVector Position, FFootpathSample& Sample)
     return true;
 }
 
-TArray<FVector> AOpenFootpathField::FindRoute(FVector From, FVector To, float MinimumTrips) const
+namespace
+{
+TArray<FVector> WorldRoute(const Footpaths::Grid& Grid, const FFootpathSettings& Settings,
+    FVector Center, FVector From, FVector To, float MinimumTrips)
 {
     TArray<FVector> Line;
-    if (Grid)
-    {
-        const auto Route = Grid->Route(Local(From), Local(To), MinimumTrips);
-        Line.Reserve(int32(Route.size()));
-        for (const auto& P : Route) Line.Add(WorldPoint(P));
-    }
+    const auto Route = Grid.Route(Settings.ToCell(Center, From), Settings.ToCell(Center, To), MinimumTrips);
+    Line.Reserve(int32(Route.size()));
+    for (const auto& P : Route) Line.Add(Settings.ToWorld(Center, P));
     return Line;
+}
+}
+
+TArray<FVector> AOpenFootpathField::FindRoute(FVector From, FVector To, float MinimumTrips) const
+{
+    return Grid ? WorldRoute(*Grid, ActiveSettings, Center, From, To, MinimumTrips) : TArray<FVector>{};
+}
+
+TArray<FVector> FFootpathSnapshot::FindRoute(FVector From, FVector To, float MinimumTrips) const
+{
+    Footpaths::Grid Temp;
+    return RestoreGrid(Temp) ? WorldRoute(Temp, Settings, Center, From, To, MinimumTrips) : TArray<FVector>{};
 }
 
 FFootpathSnapshot AOpenFootpathField::MakeSnapshot() const
@@ -138,18 +162,22 @@ FFootpathSnapshot AOpenFootpathField::MakeSnapshot() const
     return Result;
 }
 
+bool FFootpathSnapshot::RestoreGrid(Footpaths::Grid& Target) const
+{
+    const FIntPoint Size = Settings.Resolution;
+    if (Version != 1 || !Settings.IsValid() || Center.ContainsNaN() || Cells.Num() > Size.X * Size.Y) return false;
+    std::vector<Footpaths::Grid::Record> Records;
+    Records.reserve(Cells.Num());
+    for (const FFootpathRecord& R : Cells)
+        Records.push_back({R.Index, {R.Trips, R.Height}});
+    return Target.Restore(Size.X, Size.Y, Records);
+}
+
 bool AOpenFootpathField::RestoreSnapshot(const FFootpathSnapshot& Snapshot)
 {
-    const FIntPoint Size = Snapshot.Settings.Resolution;
-    if (Snapshot.Version != 1 || !Snapshot.Settings.IsValid() || Snapshot.Center.ContainsNaN() ||
-        Snapshot.Cells.Num() > Size.X * Size.Y) return false;
-    std::vector<Footpaths::Grid::Record> Records;
-    Records.reserve(Snapshot.Cells.Num());
-    for (const FFootpathRecord& R : Snapshot.Cells)
-        Records.push_back({R.Index, {R.Trips, R.Height}});
     TSharedPtr<Footpaths::Grid> Target = Grid;
     if (!Target) Target = MakeShared<Footpaths::Grid>();
-    if (!Target->Restore(Size.X, Size.Y, Records)) return false;
+    if (!Snapshot.RestoreGrid(*Target)) return false;
     Grid = MoveTemp(Target);
     ActiveSettings = Snapshot.Settings;
     Center = Snapshot.Center;
@@ -224,7 +252,7 @@ void AOpenFootpathField::RefreshBindings()
         Mask = nullptr;
         if (!GetOrCreateMask()) return;
     }
-    const FVector Min = WorldPoint({});
+    const FVector Min = ActiveSettings.ToWorld(Center, {});
     const FLinearColor Bounds(float(Min.X), float(Min.Y),
         1.f / (Grid->Width() * ActiveSettings.CellSizeCm), 1.f / (Grid->Height() * ActiveSettings.CellSizeCm));
     Materials.RemoveAllSwap([](const auto& Entry) { return !Entry.IsValid(); });

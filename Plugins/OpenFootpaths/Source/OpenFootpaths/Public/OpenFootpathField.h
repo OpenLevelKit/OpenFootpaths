@@ -27,6 +27,8 @@ struct OPENFOOTPATHS_API FFootpathSettings
     float HalfLifeSeconds = 300;
 
     bool IsValid() const;
+    Footpaths::Point ToCell(FVector Center, FVector Position) const;
+    FVector ToWorld(FVector Center, Footpaths::Point P) const;
 };
 
 USTRUCT(BlueprintType)
@@ -57,6 +59,9 @@ struct OPENFOOTPATHS_API FFootpathSnapshot
     UPROPERTY(SaveGame) FFootpathSettings Settings;
     UPROPERTY(SaveGame) FVector Center = FVector::ZeroVector;
     UPROPERTY(SaveGame) TArray<FFootpathRecord> Cells;
+
+    bool RestoreGrid(Footpaths::Grid& Target) const;
+    TArray<FVector> FindRoute(FVector From, FVector To, float MinimumTrips) const;
 };
 
 /**
@@ -78,9 +83,22 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Footpaths")
     bool bAutomaticRegrowth = true;
 
+    /** Suggested endpoints for the editor's capture command, in world axes relative to the field center. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footpaths|Route", meta=(MakeEditWidget=true))
+    FVector RouteStart = FVector(-800, 0, 0);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footpaths|Route", meta=(MakeEditWidget=true))
+    FVector RouteEnd = FVector(800, 0, 0);
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Footpaths|Route", meta=(ClampMin="0.01"))
+    float RouteMinimumTrips = 1;
+
     /** Clear the field and its exclusions. Invalid settings leave it intact. */
     UFUNCTION(BlueprintCallable, Category="Footpaths")
     bool Configure(const FFootpathSettings& Settings);
+
+    UFUNCTION(BlueprintPure, Category="Footpaths")
+    bool IsConfigured() const { return Grid.IsValid(); }
 
     UFUNCTION(BlueprintPure, Category="Footpaths")
     FFootpathSettings GetSettings() const { return ActiveSettings; }
@@ -94,6 +112,10 @@ public:
     /** Submit a continuous ground segment. Radius must span 1 to 64 cells. */
     UFUNCTION(BlueprintCallable, Category="Footpaths")
     bool RecordSegment(FVector From, FVector To, float RadiusCm = 45, float Passes = 1);
+
+    /** Replay 2 to 256 connected ground points. Validate the entire walk before painting. */
+    UFUNCTION(BlueprintCallable, Category="Footpaths")
+    bool RecordWalk(const TArray<FVector>& GroundPoints, float RadiusCm = 45, float Passes = 1);
 
     /** Affect cells whose centers fall inside the disk. Unblocking leaves bare, unused cells. */
     UFUNCTION(BlueprintCallable, Category="Footpaths")
@@ -143,8 +165,6 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> Mask;
     TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Materials;
 
-    Footpaths::Point Local(FVector Position) const;
-    FVector WorldPoint(Footpaths::Point P) const;
     void RefreshBindings();
     void ScheduleUpload();
     void AgeOneSecond();
