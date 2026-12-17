@@ -1,0 +1,26 @@
+# Unreal outputs and local build tools
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.sdf
+*.VC.db
+*.pdb
+*.log
+*.dmp
+*.obj
+*.exe
+*.zip
+*.tmp
+*.user
+*.DotSettings.user
+.DS_Store
+__pycache__/
+.venv/
+/build/
+/out/

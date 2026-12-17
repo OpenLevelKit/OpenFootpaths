@@ -1,0 +1,20 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0-dev",
+  "FriendlyName": "OpenFootpaths",
+  "Description": "Grow dirt paths from foot traffic and turn worn routes into editable splines.",
+  "CreatedBy": "OpenLevelKit",
+  "CreatedByURL": "https://openlevelkit.dev/",
+  "DocsURL": "https://github.com/OpenLevelKit/OpenFootpaths",
+  "Category": "World Creation",
+  "CanContainContent": true,
+  "IsExperimentalVersion": true,
+  "Modules": [
+    { "Name": "OpenFootpaths", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "OpenFootpathsEditor", "Type": "Editor", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [
+    { "Name": "ToolsetRegistry", "Enabled": true, "TargetAllowList": ["Editor"] }
+  ]
+}
