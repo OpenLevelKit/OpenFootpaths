@@ -62,6 +62,7 @@ private:
     std::vector<Cell> Cells;
     Box Changes, Used;
     double Scale = 1.0;
+    float Peak = 0;
     void Materialize();
 };
 }

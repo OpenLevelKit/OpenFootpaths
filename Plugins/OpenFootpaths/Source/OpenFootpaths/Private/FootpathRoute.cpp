@@ -88,13 +88,15 @@ std::vector<Point> Grid::Route(Point Start, Point End, double Threshold) const
     const auto Walkable = [this, Threshold](int X, int Y) { return At(X,Y).Trips >= Threshold; };
     if (First == Last || !Walkable(int(Start.X),int(Start.Y)) || !Walkable(EX,EY)) return {};
 
-    // Search only the used rectangle. One unit per cell is a lower bound on
-    // cost, so octile distance never overestimates the remaining distance.
+    // The most worn cell bounds the cost from below, even after exclusions
+    // (which can only decrease maximum wear). No field scan is required.
+    const auto Weight = [](double Trips) { return 1. + 24. / (1. + Trips); };
+    const double Best = Weight(static_cast<float>(Peak * Scale));
     constexpr double Diagonal = 1.4142135623730951;
     const auto Estimate = [=](int X, int Y)
     {
         const int U = std::abs(X - EX), V = std::abs(Y - EY);
-        return std::max(U,V) + (Diagonal - 1) * std::min(U,V);
+        return Best * (std::max(U,V) + (Diagonal - 1) * std::min(U,V));
     };
     const auto Local = [this](int X, int Y)
     {
@@ -133,7 +135,7 @@ std::vector<Point> Grid::Route(Point Start, Point End, double Threshold) const
             if ((!DX && !DY) || Trips < Threshold) continue;
             if (DX && DY && (!Walkable(U,Y) || !Walkable(X,V))) continue;
             const double Distance = DX && DY ? Diagonal : 1.;
-            const double Cost = Here.Cost + Distance * (1. + 24. / (1. + std::min(OriginTrips, Trips)));
+            const double Cost = Here.Cost + Distance * Weight(std::min(OriginTrips, Trips));
             Visit& Step = Seen[Local(U,V)];
             if (Cost >= Step.Cost) continue;
             Step = {Cost, Here.Index};

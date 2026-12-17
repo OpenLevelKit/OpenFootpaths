@@ -22,6 +22,7 @@ bool Grid::Reset(int WidthIn, int HeightIn)
     Columns = WidthIn;
     Rows = HeightIn;
     Cells.assign(Columns * Rows, Cell{});
+    Peak = 0;
     Scale = 1.0;
     Used = {};
     Invalidate();
@@ -92,6 +93,7 @@ bool Grid::Add(Point From, Point To, double Radius, double Passes)
         const double Old = C.Trips * Scale;
         C.Height = static_cast<float>(C.Height + (Z - C.Height) * Added / (Old + Added));
         C.Trips = static_cast<float>(std::min<double>(MaxTrips, Old + Added) / Scale);
+        Peak = std::max(Peak, C.Trips);
         Touched.Include({X, Y, X + 1, Y + 1});
     }
     Used.Include(Touched);
@@ -117,6 +119,7 @@ bool Grid::BlockDisk(Point Center, double Radius, bool Blocked)
 
 void Grid::Materialize()
 {
+    Peak = 0;
     Box Active;
     for (int Y = Used.Y0; Y < Used.Y1; ++Y)
     for (int X = Used.X0; X < Used.X1; ++X)
@@ -124,6 +127,7 @@ void Grid::Materialize()
         Cell& C = Cells[Y * Columns + X];
         if (C.Trips <= 0) continue;
         C.Trips = static_cast<float>(C.Trips * Scale);
+        Peak = std::max(Peak, C.Trips);
         if (C.Trips < 1e-7f) C = {};
         else Active.Include({X, Y, X + 1, Y + 1});
     }
@@ -185,6 +189,7 @@ bool Grid::Restore(int W, int H, const std::vector<Record>& Records)
     for (const Record& R : Records)
     {
         Cells[R.Index] = R.Value;
+        Peak = std::max(Peak, R.Value.Trips);
         const int X = R.Index % W, Y = R.Index / W;
         if (!R.Value.IsBlocked()) Used.Include({X, Y, X + 1, Y + 1});
     }
