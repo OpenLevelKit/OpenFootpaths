@@ -1,5 +1,6 @@
 #include "TrailLabMode.h"
 
+#include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "FootpathWalkerComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -108,7 +109,10 @@ void ATrailLabMode::Tick(float Seconds)
     if (Width <= 0 || Height <= 0) return;
     ++Frame;
     if (!Field) Build(*Player);
-    if (CaptureDir.IsEmpty()) React(*Player, Seconds);
+    // Keep the whole 16:9 play area visible. A vertical FOV alone crops A and B in narrower windows.
+    View->SetAspectRatioAxisConstraint(Width < Height * View->AspectRatio
+        ? AspectRatio_MaintainXFOV : AspectRatio_MaintainYFOV);
+    if (CaptureDir.IsEmpty()) React(*Player, Seconds, Width, Height);
     else Capture();
 }
 

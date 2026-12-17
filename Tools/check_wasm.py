@@ -127,7 +127,7 @@ def exercise(page, base, scene, tier, shots):
         if failures:
             raise Failed(failures[0])
         image = Image.open(BytesIO(page.screenshot(timeout=15000))).convert("RGB")
-        require(image.size == (1920, 1080), "Expected a full HD canvas")
+        require(image.size == (page.viewport_size["width"], page.viewport_size["height"]), "Unexpected canvas size")
         return image
 
     def snapshot(label):
@@ -142,7 +142,8 @@ def exercise(page, base, scene, tier, shots):
         page.wait_for_timeout(380)
 
     def button(x):
-        page.mouse.click(round(x * 1.2), 993, delay=175)
+        scale = page.viewport_size["width"] / 1600
+        page.mouse.click(round(x * scale), round(page.viewport_size["height"] - 73 * scale), delay=175)
         page.wait_for_timeout(420)
 
     def stroke(points):
@@ -165,8 +166,9 @@ def exercise(page, base, scene, tier, shots):
     if scene == "meadow":
         button(436)  # Pause recovery before measuring a stroke.
         require(change(first, frame(), PANEL) > 1, "Pointer failed to activate the toolbar")
-        stroke([(230, 538), (440, 690), (665, 645), (875, 742), (1070, 785),
-                (1220, 734), (1420, 748), (1575, 634), (1690, 538)])
+        arc = [(230, 538), (440, 690), (665, 645), (875, 742), (1070, 785),
+               (1220, 734), (1420, 748), (1575, 634), (1690, 538)]
+        stroke(arc)
         worn = snapshot("drawn")
         require(change(first, worn, BOTTOM) > 4, "No dirt from mouse drawing")
         require(change(first, worn, TOP) < 2, "Drag affected the opposite fork")
@@ -192,6 +194,22 @@ def exercise(page, base, scene, tier, shots):
         healed = snapshot("healed")
         require(change(halves, healed, TOP) > 3 and change(first, healed, TOP) < change(first, halves, TOP) * .67,
                 "Drawn dirt did not recover on the automatic clock")
+
+        # A vertical FOV can move both endpoint labels outside a 4:3 window.
+        # Resize in place, then use the new projected positions and real toolbar.
+        key("c")
+        page.set_viewport_size({"width": 1024, "height": 768})
+        page.wait_for_timeout(1200)
+        narrow = snapshot("narrow")
+        for x in (122, 902):
+            require(line_pixels(narrow, (x - 14, 369, x + 14, 399)) >= 5, "Missing 4:3 endpoint")
+        scale = 1024 / 1920
+        stroke([(round(x * scale), round(384 + (y - 540) * scale)) for x, y in arc])
+        button(1018)
+        area = (224, 413, 800, 555)
+        require(line_pixels(snapshot("narrow-route"), area) > 200, "Route after resize")
+        button(1510)
+        require(change(narrow, frame(), area) < 2, "Clear after resize")
     elif scene == "fork":
         key("Space")
         north = snapshot("north")

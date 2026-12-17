@@ -163,7 +163,10 @@ void ATrailLabMode::BuildMeadow()
 
     const FVector Eye(0, 1540, 2260);
     auto* Camera = World->SpawnActor<ACameraActor>(Eye, (-Eye).Rotation());
-    Camera->GetCameraComponent()->bConstrainAspectRatio = false;
-    Camera->GetCameraComponent()->SetFieldOfView(55);
+    View = Camera->GetCameraComponent();
+    View->SetAspectRatio(16.f / 9.f);
+    View->SetConstraintAspectRatio(false);
+    View->bOverrideAspectRatioAxisConstraint = true;
+    View->SetFieldOfView(55);
     World->GetFirstPlayerController()->SetViewTarget(Camera);
 }

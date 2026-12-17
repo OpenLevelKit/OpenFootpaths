@@ -116,11 +116,9 @@ void ATrailLabMode::Edit(FKey Key)
     Refresh();
 }
 
-void ATrailLabMode::React(APlayerController& Player, float Seconds)
+void ATrailLabMode::React(APlayerController& Player, float Seconds, int32 Width, int32 Height)
 {
     if (Player.WasInputKeyJustPressed(EKeys::H)) bOverlay = !bOverlay;
-    int32 Width, Height;
-    Player.GetViewportSize(Width, Height);
     const double S = Width / 1600.;
     float X = 0, Y = 0;
     const bool bInside = Player.GetMousePosition(X, Y) && X >= 0 && X < Width && Y >= 0 && Y < Height;

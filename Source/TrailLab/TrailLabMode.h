@@ -7,6 +7,7 @@
 #include "OpenFootpathField.h"
 #include "TrailLabMode.generated.h"
 
+class UCameraComponent;
 class UFootpathWalkerComponent;
 
 UCLASS()
@@ -20,6 +21,7 @@ public:
 
 private:
     UPROPERTY() TObjectPtr<AOpenFootpathField> Field;
+    UPROPERTY() TObjectPtr<UCameraComponent> View;
     UPROPERTY() TObjectPtr<UFootpathWalkerComponent> Walker;
     FFootpathSnapshot Saved;
     FFootpathSnapshot BeforeEdit;
@@ -45,7 +47,7 @@ private:
     void BuildMeadow();
     void Walk(bool bNorth, int32 Count);
     void Reset();
-    void React(APlayerController& Player, float Seconds);
+    void React(APlayerController& Player, float Seconds, int32 Width, int32 Height);
     void Grow(float Seconds);
     void Edit(FKey Key);
     void Remember();
