@@ -130,6 +130,48 @@ static void Corners()
     CHECK(G.Route({0,0},{2,0},1).size()==3);
 }
 
+static void Saturation()
+{
+    Grid G, Restored;
+    CHECK(G.Reset(8,8));
+    const Point A{0.5,4.5}, B{7.5,4.5};
+    CHECK(G.Add(A,B,1,1) && G.Age(.003));
+    for (int I=0; I<65; ++I) CHECK(G.Add(A,B,1,1024));
+    CHECK(G.At(4,4).Trips==Grid::MaxTrips);
+    CHECK(Restored.Restore(8,8,G.Snapshot()));
+    CHECK(Restored.At(4,4).Trips==Grid::MaxTrips);
+    CHECK(G.Age(1) && std::abs(G.At(4,4).Trips - Grid::MaxTrips / 2) < .002f);
+}
+
+static void Directions()
+{
+    // Short stamps exercise the reference rectangle while long ones exercise
+    // the tighter per-row window. Reverse travel must not change the result.
+    for (int I=0; I<100; ++I)
+    {
+        Grid Long, Short;
+        CHECK(Long.Reset(147,89) && Short.Reset(147,89));
+        const Point A{.25+I%9, double((I*23)%89), 2.5};
+        const Point B{146.7-I%5, double((I*47)%89), -1.5};
+        const double Radius=1.+(I%13)*.31;
+        CHECK(Long.Add(A,B,Radius));
+        Point Last=B;
+        for (int J=1; J<=140; ++J)
+        {
+            const double T=J/140.;
+            Point P{B.X+(A.X-B.X)*T, B.Y+(A.Y-B.Y)*T, B.Z+(A.Z-B.Z)*T};
+            CHECK(Short.Add(Last,P,Radius));
+            Last=P;
+        }
+        for (int Y=0; Y<89; ++Y)
+        for (int X=0; X<147; ++X)
+        {
+            CHECK(Near(Long.At(X,Y).Trips,Short.At(X,Y).Trips));
+            if (Long.At(X,Y).Trips>.001) CHECK(Near(Long.At(X,Y).Height,Short.At(X,Y).Height));
+        }
+    }
+}
+
 static void Cost()
 {
     using Clock=std::chrono::steady_clock;
@@ -155,13 +197,16 @@ static void Cost()
     const auto R=G.Route({8,200},{490,200},0.25);
     CHECK(!R.empty());
     const auto Search=Millis(Begin);
+    const auto Long=Clock::now();
+    for (int I=0; I<100; ++I) CHECK(G.Add({2,2},{510,510},3));
+    const auto Diagonal=Millis(Long);
     std::cout << "CPU 512x512: " << Stamp/100. << " us/segment, " << Texture/100.
-              << " ms/full mask, " << Search << " ms for 482-cell route. No GPU transfer.\n";
+              << " ms/full mask, " << Diagonal/100. << " ms/diagonal, " << Search << " ms for 482-cell route. No GPU transfer.\n";
 }
 
 int main()
 {
-    Coverage(); Replay(); Fork(); Corners();
-    std::cout << "Coverage, ageing, frame splits, obstacles, routes and restore passed.\n";
+    Coverage(); Replay(); Fork(); Corners(); Directions(); Saturation();
+    std::cout << "Coverage, ageing, frame splits, obstacles, routes, saturation and restore passed.\n";
     Cost();
 }

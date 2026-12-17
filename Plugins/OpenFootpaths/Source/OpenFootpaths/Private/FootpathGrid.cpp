@@ -38,7 +38,9 @@ Cell Grid::At(int X, int Y) const
 {
     if (X < 0 || X >= Columns || Y < 0 || Y >= Rows) return {};
     Cell Result = Cells[Y * Columns + X];
-    if (!Result.IsBlocked()) Result.Trips = static_cast<float>(Result.Trips * Scale);
+    // Converting a saturated value to lazy storage and back can round up by
+    // one float ULP. Never emit a save that exceeds our own validation bound.
+    if (!Result.IsBlocked()) Result.Trips = std::min(MaxTrips, static_cast<float>(Result.Trips * Scale));
     return Result;
 }
 
@@ -64,37 +66,48 @@ bool Grid::Add(Point From, Point To, double Radius, double Passes)
     if (Distance < 1e-8) return true;
     const double UX = DX / Distance, UY = DY / Distance;
     const Box Window = Bounds(From, To, Radius, Columns, Rows);
+    // A long diagonal crosses only a narrow band of the bounding rectangle.
+    // Intersect each scanline with that band, keeping both rounded end caps.
+    const bool Clip = Window.Width() > 4 * Radius && std::abs(UY) > 0.0001;
+    const double Span = Clip ? Radius / std::abs(UY) : 0;
+    const double Slope = Clip ? UX / UY : 0;
     Box Touched;
     for (int Y = Window.Y0; Y < Window.Y1; ++Y)
-    for (int X = Window.X0; X < Window.X1; ++X)
     {
-        Cell& C = Cells[Y * Columns + X];
-        if (C.IsBlocked()) continue;
-        const double PX = X + 0.5 - From.X, PY = Y + 0.5 - From.Y;
-        const double Offset = (PX * UY - PY * UX) / Radius;
-        const double Q = 1 - Offset * Offset;
-        if (Q <= 0) continue;
+        const double PY = Y + 0.5 - From.Y;
+        const double Middle = From.X + PY * Slope;
+        const int Left = Clip ? std::max(Window.X0, int(Middle - Span)) : Window.X0;
+        const int Right = Clip ? std::min(Window.X1, int(Middle + Span) + 1) : Window.X1;
+        for (int X = Left; X < Right; ++X)
+        {
+            Cell& C = Cells[Y * Columns + X];
+            if (C.IsBlocked()) continue;
+            const double PX = X + 0.5 - From.X;
+            const double Offset = (PX * UY - PY * UX) / Radius;
+            const double Q = 1 - Offset * Offset;
+            if (Q <= 0) continue;
 
-        // Integrate a compact parabola along the segment, clipped to this cell's
-        // footprint. Splitting a walk at frame boundaries preserves its integral.
-        const double Along = PX * UX + PY * UY;
-        const double Limit = std::sqrt(Q);
-        const double A = std::max(-Limit, -Along / Radius);
-        const double B = std::min(Limit, (Distance - Along) / Radius);
-        if (B <= A) continue;
-        const double Integral = (B - A) * (Q - (A*A + A*B + B*B) / 3);
-        const double Added = 0.75 * Integral * Passes;
-        if (Added <= 0) continue;
+            // Integrate a compact parabola along the segment, clipped to this cell's
+            // footprint. Splitting a walk at frame boundaries preserves its integral.
+            const double Along = PX * UX + PY * UY;
+            const double Limit = std::sqrt(Q);
+            const double A = std::max(-Limit, -Along / Radius);
+            const double B = std::min(Limit, (Distance - Along) / Radius);
+            if (B <= A) continue;
+            const double Integral = (B - A) * (Q - (A*A + A*B + B*B) / 3);
+            const double Added = 0.75 * Integral * Passes;
+            if (Added <= 0) continue;
 
-        // Use the same kernel's first moment for the terrain height along slopes.
-        const double Moment = (B - A) * (A + B) * (0.5 * Q - 0.25 * (A*A + B*B));
-        const double T = std::clamp((Along + Radius * Moment / Integral) / Distance, 0., 1.);
-        const double Z = From.Z + (To.Z - From.Z) * T;
-        const double Old = C.Trips * Scale;
-        C.Height = static_cast<float>(C.Height + (Z - C.Height) * Added / (Old + Added));
-        C.Trips = static_cast<float>(std::min<double>(MaxTrips, Old + Added) / Scale);
-        Peak = std::max(Peak, C.Trips);
-        Touched.Include({X, Y, X + 1, Y + 1});
+            // Use the same kernel's first moment for the terrain height along slopes.
+            const double Moment = (B - A) * (A + B) * (0.5 * Q - 0.25 * (A*A + B*B));
+            const double T = std::clamp((Along + Radius * Moment / Integral) / Distance, 0., 1.);
+            const double Z = From.Z + (To.Z - From.Z) * T;
+            const double Old = C.Trips * Scale;
+            C.Height = static_cast<float>(C.Height + (Z - C.Height) * Added / (Old + Added));
+            C.Trips = static_cast<float>(std::min<double>(MaxTrips, Old + Added) / Scale);
+            Peak = std::max(Peak, C.Trips);
+            Touched.Include({X, Y, X + 1, Y + 1});
+        }
     }
     Used.Include(Touched);
     Changes.Include(Touched);
