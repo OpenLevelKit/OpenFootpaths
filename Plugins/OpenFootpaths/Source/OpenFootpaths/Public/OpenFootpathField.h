@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "OpenFootpathField.generated.h"
 
+class ALandscapeProxy;
 class UMaterialInstanceDynamic;
 class UTexture2D;
 namespace Footpaths { class Grid; struct Point; }
@@ -143,6 +144,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Footpaths|Rendering")
     bool BindMaterial(UMaterialInstanceDynamic* Material);
 
+    /** Enable Use Dynamic Material Instance on this Landscape or streaming proxy before play. */
+    UFUNCTION(BlueprintCallable, Category="Footpaths|Rendering")
+    bool BindLandscape(ALandscapeProxy* Landscape);
+
     /** Create the mask on demand. The field automatically batches subsequent uploads. */
     UFUNCTION(BlueprintCallable, Category="Footpaths|Rendering")
     UTexture2D* GetOrCreateMask();
@@ -164,7 +169,11 @@ private:
     FTimerHandle RegrowthTimer;
     UPROPERTY(Transient) TObjectPtr<UTexture2D> Mask;
     TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Materials;
+    TArray<TWeakObjectPtr<ALandscapeProxy>> Landscapes;
 
+    FLinearColor MaterialBounds() const;
+    void Apply(UMaterialInstanceDynamic* Material) const;
+    void Apply(ALandscapeProxy* Landscape) const;
     void RefreshBindings();
     void ScheduleUpload();
     void AgeOneSecond();

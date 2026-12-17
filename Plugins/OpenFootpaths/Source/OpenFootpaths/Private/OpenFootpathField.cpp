@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "LandscapeProxy.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "RHI.h"
 #include "TimerManager.h"
@@ -240,8 +241,35 @@ bool AOpenFootpathField::BindMaterial(UMaterialInstanceDynamic* Material)
 {
     if (!IsValid(Material) || !GetOrCreateMask()) return false;
     Materials.AddUnique(Material);
-    RefreshBindings();
+    Apply(Material);
     return true;
+}
+
+bool AOpenFootpathField::BindLandscape(ALandscapeProxy* Landscape)
+{
+    if (!IsValid(Landscape) || !Landscape->bUseDynamicMaterialInstance || !GetOrCreateMask()) return false;
+    Landscapes.AddUnique(Landscape);
+    Apply(Landscape);
+    return true;
+}
+
+FLinearColor AOpenFootpathField::MaterialBounds() const
+{
+    const FVector Min = ActiveSettings.ToWorld(Center, {});
+    return FLinearColor(float(Min.X), float(Min.Y),
+        1.f / (Grid->Width() * ActiveSettings.CellSizeCm), 1.f / (Grid->Height() * ActiveSettings.CellSizeCm));
+}
+
+void AOpenFootpathField::Apply(UMaterialInstanceDynamic* Material) const
+{
+    Material->SetTextureParameterValue(TEXT("FootpathMask"), Mask);
+    Material->SetVectorParameterValue(TEXT("FootpathBounds"), MaterialBounds());
+}
+
+void AOpenFootpathField::Apply(ALandscapeProxy* Landscape) const
+{
+    Landscape->SetLandscapeMaterialTextureParameterValue(TEXT("FootpathMask"), Mask);
+    Landscape->SetLandscapeMaterialVectorParameterValue(TEXT("FootpathBounds"), MaterialBounds());
 }
 
 void AOpenFootpathField::RefreshBindings()
@@ -252,14 +280,10 @@ void AOpenFootpathField::RefreshBindings()
         Mask = nullptr;
         if (!GetOrCreateMask()) return;
     }
-    const FVector Min = ActiveSettings.ToWorld(Center, {});
-    const FLinearColor Bounds(float(Min.X), float(Min.Y),
-        1.f / (Grid->Width() * ActiveSettings.CellSizeCm), 1.f / (Grid->Height() * ActiveSettings.CellSizeCm));
-    Materials.RemoveAllSwap([](const auto& Entry) { return !Entry.IsValid(); });
-    for (const auto& Entry : Materials)
-    {
-        Entry->SetTextureParameterValue(TEXT("FootpathMask"), Mask);
-        Entry->SetVectorParameterValue(TEXT("FootpathBounds"), Bounds);
-    }
+    const auto Expired = [](const auto& Entry) { return !Entry.IsValid(); };
+    Materials.RemoveAllSwap(Expired);
+    Landscapes.RemoveAllSwap(Expired);
+    for (const auto& Entry : Materials) Apply(Entry.Get());
+    for (const auto& Entry : Landscapes) Apply(Entry.Get());
     ScheduleUpload();
 }
