@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.0-wasm.1"
+VERSION = "0.1.0-wasm.2"
 ARCHIVE = f"TrailLab-{VERSION}-Shipping.zip"
 RECEIPT = f"TrailLab-{VERSION}-SHA256.txt"
 

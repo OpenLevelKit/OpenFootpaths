@@ -1,6 +1,6 @@
 # TrailLab in a browser
 
-[Draw a footpath](https://openlevelkit.dev/play/traillab/) using a current desktop WebGPU browser with hardware acceleration and BC texture compression. Review the [demo terms](TrailLab-Terms.txt). Choosing Play downloads the Unreal Engine 5.9 Shipping game. The first load transfers about 82 MB on Forward or 86 MB on Deferred, plus the launcher.
+[Draw a footpath](https://openlevelkit.dev/play/traillab/) using a current desktop WebGPU browser with hardware acceleration and BC texture compression. Review the [demo terms](TrailLab-Terms.txt). Choosing Play downloads the Unreal Engine 5.9 Shipping game. Resize the window between strokes. The camera keeps both A and B in frame, including in a 4:3 window. The first load transfers about 82 MB on Forward or 86 MB on Deferred, plus the launcher.
 
 | Start | Experiment |
 | --- | --- |
@@ -14,12 +14,12 @@ The browser runs the same portable field and route model as the native sample. W
 
 ## Run the downloaded build
 
-Download the two [release files](https://github.com/OpenLevelKit/OpenFootpaths/releases/tag/v0.1.0-wasm.1). Use PowerShell, Python and a UE 5.9 installation with Wasm enabled. Set `UE_59_ROOT` to the directory containing `Engine`. In the download folder run the following.
+Download the two [release files](https://github.com/OpenLevelKit/OpenFootpaths/releases/tag/v0.1.0-wasm.2). Use PowerShell, Python and a UE 5.9 installation with Wasm enabled. Set `UE_59_ROOT` to the directory containing `Engine`. In the download folder run the following.
 
 ```powershell
-$zip = 'TrailLab-0.1.0-wasm.1-Shipping.zip'
+$zip = 'TrailLab-0.1.0-wasm.2-Shipping.zip'
 $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-if ((Get-Content TrailLab-0.1.0-wasm.1-SHA256.txt) -cne "$hash  $zip") { throw 'Checksum mismatch' }
+if ((Get-Content TrailLab-0.1.0-wasm.2-SHA256.txt) -cne "$hash  $zip") { throw 'Checksum mismatch' }
 Expand-Archive -LiteralPath $zip -DestinationPath ./traillab-browser
 python "$env:UE_59_ROOT/Engine/Platforms/Wasm/Build/Tools/web/serve.py" --root ./traillab-browser/Wasm --bind 127.0.0.1 --port 8080 --immutable
 ```
@@ -40,12 +40,12 @@ $out = Join-Path (Split-Path -Parent $PWD.Path) 'traillab-release'
 python Tools/package_wasm.py verify --folder $out --engine $env:UE_59_ROOT
 ```
 
-Stop on a failed step. Choose a new external output folder. The build wrapper reads committed inputs into an isolated project. It checks the stage, the R2 hosting plan, both browser tiers, the decoded assets in cooked containers, the final archive and its checksum. Add `-KeepStage` to keep a private stage copy or `-CaptureFrames` to keep browser frames with the private logs under `build/`. The temporary workspace is scoped to this run. A protected entry stops cleanup. A verified ZIP and its SHA-256 file remain separate from the local checksum record in `build/`. Keep that record for the release review.
+Stop on a failed step. Choose a new external output folder. The build wrapper reads committed inputs into an isolated project. Both renderers must keep the endpoints visible and accept the same curved stroke and toolbar actions after resizing from 1920 × 1080 to 1024 × 768. It checks the stage, the R2 hosting plan, both browser tiers, the decoded assets in cooked containers, the final archive and its checksum. Add `-KeepStage` to keep a private stage copy or `-CaptureFrames` to keep browser frames with the private logs under `build/`. The temporary workspace is scoped to this run. A protected entry stops cleanup. A verified ZIP and its SHA-256 file remain separate from the local checksum record in `build/`. Keep that record for the release review.
 
 ## Check a deployment
 
 ```powershell
-$url = 'https://play.openlevelkit.dev/traillab/v0.1.0-wasm.1/'
+$url = 'https://play.openlevelkit.dev/traillab/v0.1.0-wasm.2/'
 python Tools/check_wasm.py --engine $env:UE_59_ROOT --url $url --host-only
 python Tools/check_wasm.py --engine $env:UE_59_ROOT --url $url
 ```
@@ -54,6 +54,6 @@ The first check uses Unreal Web Doctor with container hashing. The second opens 
 
 ## Publish a reviewed prerelease
 
-Review the sources, terms, credits, images and checks. The local verifier must pass immediately before uploading. Use the tested commit for the version tag. Create a GitHub draft prerelease titled `TrailLab 0.1.0-wasm.1 for WebGPU` using the exact text in [the notes](../.github/wasm-release.md). Attach only the two verified output files.
+Review the sources, terms, credits, images and checks. The local verifier must pass immediately before uploading. Use the tested commit for the version tag. Create a GitHub draft prerelease titled `TrailLab 0.1.0-wasm.2 for WebGPU` using the exact text in [the notes](../.github/wasm-release.md). Attach only the two verified output files.
 
 Run **Publish Wasm prerelease** on the default branch with the numeric release ID, SHA-256 of the independent checksum file and publishing disabled. The workflow reruns the portable suite and verifies the tag, draft metadata and both downloads. Review the result before explicitly enabling publication. For subsequent versions change the version, tag references, notes, demonstration links and website catalog together.
