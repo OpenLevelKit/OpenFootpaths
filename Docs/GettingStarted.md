@@ -12,7 +12,7 @@ Start in [TrailLab](../README.md#play-traillab), then bring the same field to yo
 
 In the Content Browser enable **Show Plugin Content**. Add `/OpenFootpaths/Materials/MF_FootpathWear` to a ground material. Its output ranges from 0 to 1. Feed it to the alpha of a Lerp between grass and soil. Adjust roughness, normals and color independently. Wear is zero outside the field.
 
-- **Landscape.** Enable **Use Dynamic Material Instance** on the Landscape before Play. On or after the field's BeginPlay, call **Bind Landscape** on the field with that proxy. Repeat for each loaded proxy on the surface. The sample's `Crossing` level and `M_Meadow` show this setup.
+- **Landscape.** Enable **Use Dynamic Material Instance** on the Landscape before Play. On or after the field's BeginPlay, call **Bind Landscape** on the field with that proxy. Repeat for each loaded proxy on the surface. The sample's `Crossing` level and `M_Meadow` show this setup. The WebGPU sample binds the same material to a flat mesh on the mobile renderer. When using [OpenGrass](https://github.com/OpenLevelKit/OpenGrass), call **Bind Material** for both grass materials after planting so paths persist as blades switch to cards.
 - **Static or procedural mesh.** Create a dynamic instance on the ground material slot. Pass that instance to **Bind Material** on the field. Use the same binding for each affected grass material. Each instance represents one field. A successful bind supplies parameters. A material that ignores the parameters has no visual effect.
 - **Grass.** In TrailLab’s `M_Sprouts`, UV0.x stores each vertex's height above the root in centimetres. World Position Offset lowers the blade by that height as wear grows. Adapt this to your mesh's pivot and height data. Check bounds and shadows. Collision, grass spawning, navigation and unrelated foliage materials stay unchanged.
 
@@ -48,7 +48,7 @@ Use **Exclude Disk** before recording. It clears cells whose centers land inside
 
 On a SaveGame Blueprint add a **Footpath Snapshot** variable, mark it SaveGame, assign **Make Snapshot** and use Unreal's Save Game to Slot. At load, pass that variable to **Restore Snapshot** and check the result. A restore includes the saved world anchor, settings, wear, mean ground heights and excluded cells. It leaves a field intact if validation fails. Store the containing level identifier alongside it in your game and restore only into the matching surface. Snapshots omit identities, input events and movement timelines. The pattern of visited places can still reveal behavior. Treat saves as local game data.
 
-Automatic regrowth runs once per second of game time and has a five-minute half-life by default. Disable it before BeginPlay to supply a custom clock. For elapsed offline time call **Regrow** once after loading. TrailLab uses explicit half-lives for repeatable comparisons. An editor capture is separate from a SaveGame.
+Automatic regrowth runs once per second of game time and has a five-minute half-life by default. Disable it before BeginPlay to supply a custom clock. For elapsed offline time call **Regrow** once after loading. TrailLab uses a separate demonstration clock. Fork starts paused. In the [browser meadow](https://openlevelkit.dev/play/traillab/), wear halves every five seconds after a 1.5 second rest. Press R to toggle that clock or G to advance a half-life. An editor capture is separate from a SaveGame.
 
 ## Keep a spline for PCG
 

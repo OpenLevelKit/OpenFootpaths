@@ -12,6 +12,10 @@ OpenFootpaths is part of [OpenLevelKit](https://openlevelkit.dev/). Personal and
 
 ## Play TrailLab
 
+[Draw on a blank meadow](https://openlevelkit.dev/play/traillab/) in a WebGPU browser. Drag between A and B and wait a few seconds to see grass grow back. You can also [compare the fork](https://openlevelkit.dev/play/traillab/?scene=fork), [watch recovery](https://openlevelkit.dev/play/traillab/?scene=recovery) or [host the download](Docs/Web.md).
+
+### Run the source project
+
 Use Unreal Engine 5.9 with a compatible C++ toolchain. In Windows PowerShell, set `UE_59_ROOT` to the folder containing `Engine` if automatic discovery fails.
 
 ```powershell
@@ -29,7 +33,10 @@ Press **Play** on the Crossing map. The upper fork starts with twenty walks and 
 | --- | --- |
 | Left drag | Draw a grounded track between the A and B markers or anywhere on the field. |
 | 1 / 2 | Add five walks to the upper or lower fork. |
+| W | Cycle through three brush widths. |
+| R | Toggle recovery after drawing. Wear halves every five seconds when enabled. |
 | G | Advance one recovery half-life. |
+| Z | Undo the last edit. |
 | Space | Show or hide the supported route and its knots. |
 | S / L | Save or load the field in memory for this run. |
 | C / H | Clear both routes or hide the controls. |
@@ -55,6 +62,9 @@ The portable tests compile the same grid and route code used by Unreal. GitHub A
 ```powershell
 ./Tools/test.ps1
 python Tools/tool_index.py
+python -m unittest discover -s Tests
+node --test Tests/launcher.test.mjs
+./Tests/verification.ps1
 ./Tools/test_engine.ps1
 ./Tools/test_mcp.ps1
 ./Tools/test_pcg.ps1
