@@ -1,7 +1,5 @@
 #include "TrailLabMode.h"
 
-#include "Engine/Canvas.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "FootpathWalkerComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -28,6 +26,8 @@ void ATrailLabMode::Build(APlayerController& Player)
         .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
     Field = GetWorld()->SpawnActorDeferred<AOpenFootpathField>(AOpenFootpathField::StaticClass(), FTransform::Identity);
     Field->bAutomaticRegrowth = false;
+    // Cover the screen edges as well as the markers. Keep the 10 cm cell size.
+    Field->InitialSettings.Resolution = FIntPoint(384, 320);
     Field->RouteStart = FVector(-1080, 0, 0);
     Field->RouteEnd = -Field->RouteStart;
     Field->RouteMinimumTrips = 0.7f;
@@ -35,19 +35,32 @@ void ATrailLabMode::Build(APlayerController& Player)
     Walker = NewObject<UFootpathWalkerComponent>(Field);
     Walker->bFollowCharacter = false;
     Walker->Field = Field;
+    // Pointer samples on a fast continuous drag can be metres apart.
+    // Releasing the button, leaving the field or touching the toolbar breaks the stroke.
+    Walker->MaxStepCm = 5000;
     Walker->RadiusCm = 88;
-    Walker->Strength = 6;
+    Walker->Strength = 12;
     Walker->RegisterComponent();
     Reset();
-    Walk(true, 20);
-    Walk(false, 5);
+    const TCHAR* Args = FCommandLine::Get();
+    const bool bEmpty = FParse::Param(Args, TEXT("TrailMeadow"));
+    const bool bRecover = FParse::Param(Args, TEXT("TrailRecovery"));
+    bGrowing = bEmpty || bRecover;
+    if (!bEmpty)
+    {
+        Walk(true, 20);
+        if (!bRecover) Walk(false, 5);
+        else RestSeconds = 3;
+    }
     BuildMeadow();
-    Message = TEXT("Drag across the meadow to leave a track");
+    Message = bRecover ? TEXT("Watch the upper path fade or draw another") :
+        TEXT("Drag through the grass to draw a path");
 }
 
 void ATrailLabMode::Reset()
 {
     Sequence = 0;
+    bWorn = false;
     Walker->BreakTrail();
     Field->Configure(Field->InitialSettings);
     Field->ExcludeDisk(FVector::ZeroVector, 202);
@@ -74,6 +87,7 @@ void ATrailLabMode::Walk(bool bNorth, int32 Count)
         }
         Field->RecordWalk(Points, 96);
     }
+    bWorn = true;
     Message = bNorth ? TEXT("Added walks on the upper fork") : TEXT("Added walks on the lower fork");
     Refresh();
 }
@@ -82,51 +96,6 @@ void ATrailLabMode::Refresh()
 {
     if (bShowRoute) Route = Field->FindRoute(Field->RouteStart, Field->RouteEnd, Field->RouteMinimumTrips);
     else Route.Reset();
-}
-
-void ATrailLabMode::React(APlayerController& Player)
-{
-    const auto Press = [&](FKey Key) { return Player.WasInputKeyJustPressed(Key); };
-    if (Press(EKeys::One)) Walk(true, 5);
-    if (Press(EKeys::Two)) Walk(false, 5);
-    if (Press(EKeys::C)) Reset();
-    if (Press(EKeys::H)) bOverlay = !bOverlay;
-    if (Press(EKeys::SpaceBar))
-    {
-        bShowRoute = !bShowRoute;
-        Message = bShowRoute ? TEXT("Tools menu > Capture walked path during Play") : TEXT("Route hidden");
-        Refresh();
-    }
-    if (Press(EKeys::G))
-    {
-        Field->Regrow(Field->GetSettings().HalfLifeSeconds);
-        Message = TEXT("One half-life passed");
-        Refresh();
-    }
-    if (Press(EKeys::S))
-    {
-        Saved = Field->MakeSnapshot();
-        Message = TEXT("Saved a snapshot in memory");
-    }
-    if (Press(EKeys::L))
-    {
-        Message = Field->RestoreSnapshot(Saved) ? TEXT("Restored the snapshot") : TEXT("Press S to take a snapshot first");
-        Walker->BreakTrail();
-        Refresh();
-    }
-
-    FVector Eye, Direction;
-    if (Player.IsInputKeyDown(EKeys::LeftMouseButton) &&
-        Player.DeprojectMousePositionToWorld(Eye, Direction) && Direction.Z < -0.001)
-    {
-        if (Walker->SubmitContact(Eye - Direction * (Eye.Z / Direction.Z)))
-        {
-            bShowRoute = false;
-            Message = TEXT("Space selects a route between the two markers");
-            Refresh();
-        }
-    }
-    else Walker->BreakTrail();
 }
 
 void ATrailLabMode::Tick(float Seconds)
@@ -139,7 +108,7 @@ void ATrailLabMode::Tick(float Seconds)
     if (Width <= 0 || Height <= 0) return;
     ++Frame;
     if (!Field) Build(*Player);
-    if (CaptureDir.IsEmpty()) React(*Player);
+    if (CaptureDir.IsEmpty()) React(*Player, Seconds);
     else Capture();
 }
 
@@ -167,64 +136,4 @@ void ATrailLabMode::Capture()
         default: break;
     }
 #endif
-}
-
-void ATrailLabHUD::DrawHUD()
-{
-    Super::DrawHUD();
-    if (Canvas)
-        if (auto* Mode = GetWorld()->GetAuthGameMode<ATrailLabMode>())
-            Mode->Draw(*Canvas);
-}
-
-void ATrailLabMode::Draw(UCanvas& Canvas) const
-{
-    if (!Field || Canvas.SizeX < 1) return;
-    const double S = Canvas.SizeX / 1600.;
-    const FLinearColor Navy = FColor(13, 35, 36);
-    const FLinearColor Mint = FColor(133, 242, 203);
-    const FLinearColor White = FColor(253, 250, 236);
-    auto Box = [&](double X, double Y, double W, double H, FLinearColor C)
-    {
-        FCanvasTileItem Tile({X*S, Y*S}, {W*S, H*S}, C);
-        Tile.BlendMode = SE_BLEND_Translucent;
-        Canvas.DrawItem(Tile);
-    };
-    auto Text = [&](const FString& Label, double X, double Y, float Size, FLinearColor Color, bool Bold)
-    {
-        const FSlateFontInfo Font(UEngine::GetMediumFont(), Size * S * .75, Bold ? TEXT("Bold") : TEXT("Regular"));
-        FCanvasTextItem Item({X*S, Y*S}, FText::FromString(Label), Font, Color);
-        Item.bCentreY = true;
-        Canvas.DrawItem(Item);
-    };
-    const auto Project = [&](FVector P) { return FVector2D(Canvas.Project(P + FVector(0,0,7))) / S; };
-    for (int32 Pass = 0; Pass < 2; ++Pass)
-    for (int32 I = 1; I < Route.Num(); ++I)
-    {
-        FCanvasLineItem Segment(Project(Route[I-1])*S, Project(Route[I])*S);
-        Segment.SetColor(Pass ? Mint : Navy * .9f);
-        Segment.LineThickness = (Pass ? 4 : 8)*S;
-        Canvas.DrawItem(Segment);
-    }
-    for (FVector P : Route)
-    {
-        const FVector2D V = Project(P);
-        Box(V.X-7, V.Y-7, 14, 14, Navy);
-        Box(V.X-4, V.Y-4, 8, 8, White);
-    }
-    if (!bOverlay) return;
-    for (FVector P : {Field->RouteStart, Field->RouteEnd})
-    {
-        const FVector2D V = Project(P);
-        Box(V.X-16, V.Y-16, 32, 32, Navy);
-        Text(P.X < 0 ? TEXT("A") : TEXT("B"), V.X-7, V.Y, 20, Mint, true);
-    }
-    const double Y = Canvas.SizeY / S - 100;
-    Box(0, Y, 1600, 100, Navy.CopyWithNewOpacity(.96f));
-    Text(TEXT("TrailLab"), 38, Y+34, 28, White, true);
-    Text(TEXT("OpenFootpaths"), 39, Y+67, 16, Mint, true);
-    Text(TEXT("1   Upper +5       2   Lower +5       G   Regrow       Space   Route       S   Save       L   Load       C   Clear       H   Hide"),
-        286, Y+34, 20, White, true);
-    Text(bShowRoute && Route.IsEmpty() ? TEXT("No connected path yet. Add walks on either fork.") : Message,
-        286, Y+68, 18, Mint, false);
 }

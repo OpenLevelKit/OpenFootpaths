@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "InputCoreTypes.h"
 #include "OpenFootpathField.h"
 #include "TrailLabMode.generated.h"
 
@@ -21,11 +22,22 @@ private:
     UPROPERTY() TObjectPtr<AOpenFootpathField> Field;
     UPROPERTY() TObjectPtr<UFootpathWalkerComponent> Walker;
     FFootpathSnapshot Saved;
+    FFootpathSnapshot BeforeEdit;
     TArray<FVector> Route;
     FString CaptureDir;
     FString Message;
     int32 Frame = 0;
     int32 Sequence = 0;
+    int32 Hover = INDEX_NONE;
+    int32 Brush = 1;
+    double AgeSeconds = 0;
+    double RestSeconds = 0;
+    bool bGrowing = false;
+    bool bWorn = false;
+    bool bStroke = false;
+    bool bWaitForRelease = false;
+    bool bCanUndo = false;
+    bool bCanRestore = false;
     bool bOverlay = true;
     bool bShowRoute = false;
 
@@ -33,7 +45,10 @@ private:
     void BuildMeadow();
     void Walk(bool bNorth, int32 Count);
     void Reset();
-    void React(APlayerController& Player);
+    void React(APlayerController& Player, float Seconds);
+    void Grow(float Seconds);
+    void Edit(FKey Key);
+    void Remember();
     void Refresh();
     void Capture();
 };
