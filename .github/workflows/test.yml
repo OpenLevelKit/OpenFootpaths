@@ -1,5 +1,11 @@
 name: OpenFootpaths tests
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
 permissions:
   contents: read
 jobs:
@@ -12,6 +18,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check browser packaging and launcher
+        if: matrix.cxx == 'g++'
+        run: |
+          python3 -m unittest discover -s Tests
+          node --test Tests/launcher.test.mjs
       - name: Check the native MCP tool index and guide
         run: python3 Tools/tool_index.py
       - name: Test the runtime model with sanitizers
@@ -30,3 +41,4 @@ jobs:
         with:
           persist-credentials: false
       - run: ./Tools/test.ps1
+      - run: ./Tests/verification.ps1
